@@ -356,6 +356,16 @@ static void exec_exit(char *code) {
 #define SYSCALL_INSN_EMULATED   0
 #endif
 
+// For a test that makes its system calls with the "syscall" instruction only (without the instruction, the
+// enclave cannot make them in the simulation mode)
+#define SKIP_WITHOUT_SYSCALL_INSN() \
+    do { \
+        if (!SYSCALL_INSN_EMULATED) { \
+            printf("\t\tskipped, the \"syscall\" instruction is only emulated in the HW mode\n"); \
+            return 0; \
+        } \
+    } while (0)
+
 // End the vforked child with the code (not for LEAVE_EXEC, see exec_exit). It does not return, unless the
 // LibOS fails to end the child.
 static void __attribute__((noinline, noreturn)) vfork_child_leave(int how, int code) {
@@ -1508,6 +1518,7 @@ static inline __attribute__((always_inline)) pid_t clone_vfork(void) {
 }
 
 int test_clone_vfork_exit_and_wait() {
+    SKIP_WITHOUT_SYSCALL_INSN();
     pid_t child_pid = clone_vfork();
     if (child_pid == 0) {
         _exit(7);
@@ -1523,6 +1534,7 @@ int test_clone_vfork_exit_and_wait() {
 }
 
 int test_clone_vfork_execve() {
+    SKIP_WITHOUT_SYSCALL_INSN();
     for (int i = 0; i < 3; i++) {
         pid_t child_pid = clone_vfork();
         if (child_pid == 0) {
@@ -1543,6 +1555,7 @@ int test_clone_vfork_execve() {
 
 // The parent has its own file table again, and the registers of the parent are those from before the call
 int test_clone_vfork_parent_state() {
+    SKIP_WITHOUT_SYSCALL_INSN();
     int fds[2];
     if (pipe(fds) < 0) {
         THROW_ERROR("pipe failed");
@@ -1607,6 +1620,7 @@ static void *busy_thread(void *arg) {
 }
 
 int test_clone_vfork_with_busy_threads() {
+    SKIP_WITHOUT_SYSCALL_INSN();
     pthread_t threads[BUSY_THREADS];
     g_busy_stop = 0;
     for (long i = 0; i < BUSY_THREADS; i++) {
@@ -1752,6 +1766,7 @@ int test_vfork_child_changes_signal_state() {
 }
 
 int test_clone_vfork_child_changes_signal_state() {
+    SKIP_WITHOUT_SYSCALL_INSN();
     struct sigaction handler = { .sa_handler = usr1_handler };
     sigemptyset(&handler.sa_mask);
     if (sigaction(SIGUSR1, &handler, NULL) < 0) {
